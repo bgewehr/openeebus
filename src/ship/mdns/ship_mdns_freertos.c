@@ -39,6 +39,7 @@
 #include "src/common/eebus_arguments.h"
 #include "src/common/eebus_device_info.h"
 #include "src/ship/api/ship_mdns_interface.h"
+#include "src/ship/api/ship_pairing_entry.h"
 #include "src/ship/mdns/mdns_debug.h"
 #include "src/ship/mdns/ship_mdns.h"
 
@@ -80,6 +81,11 @@ static void Stop(ShipMdnsObject* self);
 static EebusError RegisterService(ShipMdnsObject* self);
 static void DeregisterService(ShipMdnsObject* self);
 static void SetAutoaccept(ShipMdnsObject* self, bool autoaccept);
+static EebusError StartPairingBrowse(ShipMdnsObject* self, OnShipPairingEntriesFoundCallback cb, void* ctx);
+static void StopPairingBrowse(ShipMdnsObject* self);
+static EebusError RegisterPairingService(ShipMdnsObject* self, const ShipPairingEntry* entry);
+static void DeregisterPairingService(ShipMdnsObject* self);
+static bool SupportsPairing(ShipMdnsObject* self);
 
 static const ShipMdnsInterface mdns_methods = {
     .destruct           = Destruct,
@@ -88,6 +94,12 @@ static const ShipMdnsInterface mdns_methods = {
     .register_service   = RegisterService,
     .deregister_service = DeregisterService,
     .set_autoaccept     = SetAutoaccept,
+
+    .start_pairing_browse       = StartPairingBrowse,
+    .stop_pairing_browse        = StopPairingBrowse,
+    .register_pairing_service   = RegisterPairingService,
+    .deregister_pairing_service = DeregisterPairingService,
+    .supports_pairing           = SupportsPairing,
 };
 
 static EebusError MdnsConstruct(
@@ -150,6 +162,8 @@ ShipMdnsObject* ShipMdnsCreate(
 void Destruct(ShipMdnsObject* self) {
   Mdns* const mdns = MDNS(self);
 
+  DeregisterPairingService(self);
+
   SHIP_MDNS_STOP(self);
 
   EebusDeviceInfoDelete(mdns->device_info);
@@ -160,6 +174,27 @@ void Destruct(ShipMdnsObject* self) {
 
   StringDelete((char*)mdns->service_name);
   mdns->service_name = NULL;
+}
+
+EebusError StartPairingBrowse(ShipMdnsObject* self, OnShipPairingEntriesFoundCallback cb, void* ctx) {
+  UNUSED(self);
+  UNUSED(cb);
+  UNUSED(ctx);
+  return kEebusErrorNotSupported;
+}
+
+void StopPairingBrowse(ShipMdnsObject* self) {
+  UNUSED(self);
+}
+
+EebusError RegisterPairingService(ShipMdnsObject* self, const ShipPairingEntry* entry) {
+  UNUSED(self);
+  UNUSED(entry);
+  return kEebusErrorNotSupported;
+}
+
+void DeregisterPairingService(ShipMdnsObject* self) {
+  UNUSED(self);
 }
 
 EebusError RegisterService(ShipMdnsObject* self) {
@@ -174,14 +209,14 @@ EebusError RegisterService(ShipMdnsObject* self) {
 
   // Structure with TXT records
   mdns_txt_item_t service_txt_data[] = {
-      { "txtvers",       kShipServiceTxtVer},
-      {      "id",       mdns->service_name},
-      {    "path",         kShipServicePath},
-      {     "ski",                mdns->ski},
-      {"register",             register_str},
-      {   "brand", mdns->device_info->brand},
-      {    "type",  mdns->device_info->type},
-      {   "model", mdns->device_info->model},
+      { "txtvers",         kShipServiceTxtVer},
+      {      "id", mdns->device_info->ship_id},
+      {    "path",           kShipServicePath},
+      {     "ski",                  mdns->ski},
+      {"register",               register_str},
+      {   "brand",   mdns->device_info->brand},
+      {    "type",    mdns->device_info->type},
+      {   "model",   mdns->device_info->model},
   };
 
   // Initialize service
@@ -294,4 +329,9 @@ void Stop(ShipMdnsObject* self) {
 void SetAutoaccept(ShipMdnsObject* self, bool autoaccept) {
   Mdns* const mdns = MDNS(self);
   mdns->autoaccept = autoaccept;
+}
+
+bool SupportsPairing(ShipMdnsObject* self) {
+  UNUSED(self);
+  return false;
 }
