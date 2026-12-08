@@ -94,6 +94,37 @@ static inline bool StringEqualsIgnoreCase(const char* a, const char* b) {
 }
 
 /**
+ * @brief Case-insensitive equality of a buffer that is not NUL terminated and a string
+ *
+ * The whole of @p s has to match: a buffer holding only a prefix of it, or
+ * more than it, is not equal.
+ *
+ * @param buf Characters to compare, need not be NUL terminated (may be NULL)
+ * @param buf_len Number of characters in buf
+ * @param s NUL terminated string (may be NULL)
+ * @return true if buf holds exactly s, ignoring case
+ */
+bool StringBufferEqualsIgnoreCase(const char* buf, size_t buf_len, const char* s);
+
+/**
+ * @brief Case-insensitive string ordering, like strcasecmp() (which is not
+ * available on every platform)
+ * @param a First string (NULL sorts before any string)
+ * @param b Second string (NULL sorts before any string)
+ * @return <0, 0 or >0 if a is smaller than, equal to or bigger than b, ignoring case
+ */
+static inline int StringCompareIgnoreCase(const char* a, const char* b) {
+  if ((a == NULL) || (b == NULL)) {
+    return (a == b) ? 0 : ((a == NULL) ? -1 : 1);
+  }
+#ifdef _WIN32
+  return _stricmp(a, b);
+#else
+  return strcasecmp(a, b);
+#endif  // _WIN32
+}
+
+/**
  * @brief Dynamically allocates buffer and performs formatted sprintf() into it
  *
  * Transformed from Go fmt.Sprintf()
