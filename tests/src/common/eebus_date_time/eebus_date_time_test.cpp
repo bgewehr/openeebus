@@ -16,8 +16,55 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdlib>
+#include <ctime>
+#include <string>
+
 #include "src/common/eebus_date_time/eebus_date_time.h"
 #include "src/common/string_util.h"
+
+TEST(EebusDateTimeNowTest, UsesUtcOutsideUtcTimezone) {
+  const char* original_timezone = std::getenv("TZ");
+  const bool had_timezone = original_timezone != nullptr;
+  const std::string saved_timezone = had_timezone ? original_timezone : "";
+#ifdef _WIN32
+  ASSERT_EQ(_putenv_s("TZ", "CET-1"), 0);
+  _tzset();
+#else
+  ASSERT_EQ(setenv("TZ", "CET-1", 1), 0);
+  tzset();
+#endif
+  const time_t before = std::time(nullptr);
+  const EebusDateTime actual = EebusDateTimeNow();
+  const time_t after = std::time(nullptr);
+#ifdef _WIN32
+  _putenv_s("TZ", saved_timezone.c_str());
+  _tzset();
+#else
+  if (had_timezone) setenv("TZ", saved_timezone.c_str(), 1);
+  else unsetenv("TZ");
+  tzset();
+#endif
+  struct tm before_tm{};
+  struct tm after_tm{};
+#ifdef _WIN32
+  gmtime_s(&before_tm, &before);
+  gmtime_s(&after_tm, &after);
+#else
+  gmtime_r(&before, &before_tm);
+  gmtime_r(&after, &after_tm);
+#endif
+    const EebusDateTime before_utc = {
+      .date = {.year = before_tm.tm_year + 1900, .month = before_tm.tm_mon + 1, .day = before_tm.tm_mday},
+      .time = {.hour = before_tm.tm_hour, .min = before_tm.tm_min, .sec = before_tm.tm_sec},
+    };
+    const EebusDateTime after_utc = {
+      .date = {.year = after_tm.tm_year + 1900, .month = after_tm.tm_mon + 1, .day = after_tm.tm_mday},
+      .time = {.hour = after_tm.tm_hour, .min = after_tm.tm_min, .sec = after_tm.tm_sec},
+    };
+  EXPECT_GE(EebusDateTimeCompare(&actual, &before_utc), 0);
+  EXPECT_LE(EebusDateTimeCompare(&actual, &after_utc), 0);
+}
 
 //-------------------------------------------------------------------------------------------//
 //
